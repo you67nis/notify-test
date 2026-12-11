@@ -1,0 +1,254 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>اختبار إشعارات شبكة الدم</title>
+<style>
+  :root{
+    --bg:#f4f6f8; --card:#ffffff; --ink:#24313d; --muted:#6b7a88;
+    --accent:#0f766e; --accent-soft:#e6f4f2; --warn:#b45309; --line:#e3e8ee;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);
+    font-family:"Segoe UI",Tahoma,Arial,sans-serif;line-height:1.7}
+  .wrap{max-width:640px;margin:0 auto;padding:16px}
+  header{background:var(--card);border:1px solid var(--line);border-radius:14px;
+    padding:16px 18px;margin-bottom:14px}
+  h1{font-size:1.2rem;margin:0 0 4px}
+  .sub{color:var(--muted);font-size:.85rem;margin:0}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:14px;
+    padding:14px 16px;margin-bottom:12px}
+  .row{display:flex;justify-content:space-between;gap:10px;font-size:.9rem}
+  .row b{font-weight:600}
+  .st-ok{color:var(--accent)}
+  .st-no{color:var(--warn)}
+  button{display:block;width:100%;margin:10px 0;padding:14px 16px;font-size:1rem;
+    font-family:inherit;border-radius:12px;border:1px solid var(--accent);
+    background:var(--accent);color:#fff;cursor:pointer}
+  button.ghost{background:var(--accent-soft);color:var(--accent);border-color:var(--accent-soft)}
+  button:disabled{opacity:.45;cursor:default}
+  .hint{font-size:.8rem;color:var(--muted);margin:-4px 0 8px}
+  #count{font-size:1.6rem;text-align:center;color:var(--accent);font-weight:700;display:none}
+  #banner{display:none;background:#fef3c7;border:1px solid #f59e0b;color:#92400e;
+    border-radius:12px;padding:14px 16px;margin:12px 0;font-weight:600;text-align:center}
+  #log{list-style:none;margin:0;padding:0;font-size:.82rem}
+  #log li{border-top:1px solid var(--line);padding:6px 2px}
+  #log li:first-child{border-top:none}
+  #log .t{color:var(--muted);margin-left:6px;font-variant-numeric:tabular-nums}
+  footer{color:var(--muted);font-size:.75rem;text-align:center;margin-top:18px}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header>
+    <h1>اختبار إشعارات شبكة الدم</h1>
+    <p class="sub">صفحة منفصلة للتجربة فقط. كل الطلبات هنا وهمية، والبرنامج الأصلي لا يتغير.</p>
+  </header>
+
+  <div class="card">
+    <div class="row"><b>خدمة الإشعارات</b><span id="swState" class="st-no">تتجهّز…</span></div>
+    <div class="row"><b>إشعارات الجهاز</b><span id="permState" class="st-no">غير مفعّلة</span></div>
+    <div class="row"><b>الصوت داخل الصفحة</b><span id="soundState" class="st-no">غير مفعّل</span></div>
+    <div class="row"><b>الصفحة الآن</b><span id="visState">ظاهرة</span></div>
+  </div>
+
+  <div id="banner">طلب جديد في شبكة الدم (وهمي)</div>
+  <div id="count">15</div>
+
+  <button id="btnSound" type="button">١. تفعيل الصوت داخل الصفحة</button>
+  <div class="hint">يشتغل الصوت المميّز فقط والصفحة مفتوحة، وبعد الضغط على هذا الزر.</div>
+
+  <button id="btnNotif" type="button">٢. السماح بإشعارات الجهاز</button>
+  <div class="hint">من يسألك المتصفح عن الإشعارات، اختر «سماح». صوت الإشعار هو صوت موبايلك المعتاد.</div>
+
+  <button id="btnNow" class="ghost" type="button">٣. تجربة فورية — الصوت المميّز</button>
+  <div class="hint">خلّي الصفحة مفتوحة واضغط. المفروض تسمع نغمة مميّزة وتشوف شريط التنبيه الأصفر.</div>
+
+  <button id="btnBg" class="ghost" type="button">٤. تجربة الخلفية — طلب وهمي بعد ١٥ ثانية</button>
+  <div class="hint">اضغط الزر، وبعدين اطلع من المتصفح (زر الرئيسية) وخلّيه يشتغل بالخلفية. المفروض يوصلك إشعار «طلب جديد في شبكة الدم» بصوت جهازك المعتاد.</div>
+
+  <div class="card">
+    <b style="font-size:.9rem">سجل التجربة</b>
+    <ol id="log"></ol>
+  </div>
+
+  <footer>نسخة اختبار منفصلة — لا تحفظ ولا ترسل أي بيانات حقيقية.</footer>
+</div>
+
+<script>
+(function(){
+  "use strict";
+  var audioCtx = null;
+  var countdownTimer = null;
+  var swReg = null;
+
+  var swState    = document.getElementById('swState');
+  var permState  = document.getElementById('permState');
+  var soundState = document.getElementById('soundState');
+  var visState   = document.getElementById('visState');
+  var banner     = document.getElementById('banner');
+  var countEl    = document.getElementById('count');
+  var logEl      = document.getElementById('log');
+
+  function now(){
+    var d = new Date();
+    function p(n){ return (n<10?'0':'')+n; }
+    return p(d.getHours())+':'+p(d.getMinutes())+':'+p(d.getSeconds());
+  }
+  function log(msg){
+    var li = document.createElement('li');
+    var t = document.createElement('span');
+    t.className = 't';
+    t.textContent = now();
+    li.appendChild(t);
+    li.appendChild(document.createTextNode(msg));
+    logEl.insertBefore(li, logEl.firstChild);
+  }
+  function refreshPerm(){
+    if(!('Notification' in window)){
+      permState.textContent = 'المتصفح لا يدعم الإشعارات';
+      permState.className = 'st-no';
+      return;
+    }
+    var p = Notification.permission;
+    if(p === 'granted'){ permState.textContent = 'مسموحة'; permState.className = 'st-ok'; }
+    else if(p === 'denied'){ permState.textContent = 'مرفوضة — فعّلها من إعدادات الموقع في المتصفح'; permState.className = 'st-no'; }
+    else { permState.textContent = 'غير مفعّلة'; permState.className = 'st-no'; }
+  }
+
+  // تسجيل خدمة الإشعارات (إلزامية حتى تطلع الإشعارات على الموبايل)
+  if('serviceWorker' in navigator){
+    navigator.serviceWorker.register('sw.js').then(function(reg){
+      swReg = reg;
+      return navigator.serviceWorker.ready;
+    }).then(function(reg){
+      swReg = reg;
+      swState.textContent = 'جاهزة';
+      swState.className = 'st-ok';
+      log('خدمة الإشعارات جاهزة');
+    }).catch(function(e){
+      swState.textContent = 'تعذّر التجهيز';
+      swState.className = 'st-no';
+      log('تعذّر تجهيز خدمة الإشعارات: ' + e.message);
+    });
+  }else{
+    swState.textContent = 'المتصفح لا يدعمها';
+    swState.className = 'st-no';
+    log('هذا المتصفح لا يدعم خدمة الإشعارات');
+  }
+
+  function playDistinct(){
+    if(!audioCtx){ log('الصوت غير مفعّل بعد — اضغط زر ١ أولاً'); return; }
+    if(audioCtx.state === 'suspended'){ audioCtx.resume(); }
+    var t0 = audioCtx.currentTime;
+    var notes = [880, 1174.66, 1567.98, 1174.66];
+    for(var round=0; round<2; round++){
+      for(var i=0; i<notes.length; i++){
+        var osc = audioCtx.createOscillator();
+        var gain = audioCtx.createGain();
+        osc.type = 'sine';
+        osc.frequency.value = notes[i];
+        var start = t0 + round*0.9 + i*0.18;
+        gain.gain.setValueAtTime(0.0001, start);
+        gain.gain.exponentialRampToValueAtTime(0.5, start+0.03);
+        gain.gain.exponentialRampToValueAtTime(0.0001, start+0.16);
+        osc.connect(gain); gain.connect(audioCtx.destination);
+        osc.start(start); osc.stop(start+0.2);
+      }
+    }
+  }
+
+  function showBanner(){
+    banner.style.display = 'block';
+    setTimeout(function(){ banner.style.display = 'none'; }, 6000);
+  }
+
+  function systemNotification(){
+    if(!swReg){ log('خدمة الإشعارات غير جاهزة بعد'); return; }
+    if(!('Notification' in window) || Notification.permission !== 'granted'){
+      log('الصفحة بالخلفية لكن إشعارات الجهاز غير مسموحة');
+      return;
+    }
+    swReg.showNotification('شبكة الدم — اختبار', {
+      body: 'طلب جديد في شبكة الدم (اختبار وهمي)',
+      tag: 'bn-test-' + Date.now()
+    }).then(function(){
+      log('وصل إشعار الجهاز والصفحة بالخلفية');
+    }).catch(function(e){
+      log('تعذّر إرسال إشعار الجهاز: ' + e.message);
+    });
+  }
+
+  function fireRequest(source){
+    if(document.hidden){
+      systemNotification();
+    }else{
+      playDistinct();
+      showBanner();
+      log('طلب وهمي والصفحة مفتوحة — صوت مميّز + شريط تنبيه (' + source + ')');
+    }
+  }
+
+  document.getElementById('btnSound').addEventListener('click', function(){
+    try{
+      if(!audioCtx){ audioCtx = new (window.AudioContext || window.webkitAudioContext)(); }
+      audioCtx.resume().then(function(){
+        soundState.textContent = 'مفعّل';
+        soundState.className = 'st-ok';
+        playDistinct();
+        log('تم تفعيل الصوت داخل الصفحة وسمعت النغمة المميّزة');
+      });
+    }catch(e){
+      log('المتصفح رفض تشغيل الصوت: ' + e.message);
+    }
+  });
+
+  document.getElementById('btnNotif').addEventListener('click', function(){
+    if(!('Notification' in window)){
+      log('هذا المتصفح لا يدعم الإشعارات');
+      return;
+    }
+    Notification.requestPermission().then(function(p){
+      refreshPerm();
+      if(p === 'granted'){ log('سمحت بإشعارات الجهاز'); }
+      else if(p === 'denied'){ log('رفضت الإشعارات — تكدر تفعّلها لاحقاً من إعدادات الموقع'); }
+      else { log('ما انحسم إذن الإشعارات'); }
+    });
+  });
+
+  document.getElementById('btnNow').addEventListener('click', function(){
+    fireRequest('تجربة فورية');
+  });
+
+  document.getElementById('btnBg').addEventListener('click', function(){
+    if(countdownTimer){ clearInterval(countdownTimer); }
+    var left = 15;
+    countEl.style.display = 'block';
+    countEl.textContent = left;
+    log('طلب وهمي يوصل بعد ١٥ ثانية — اطلع من المتصفح هسه حتى تختبر الخلفية');
+    countdownTimer = setInterval(function(){
+      left--;
+      if(left <= 0){
+        clearInterval(countdownTimer);
+        countdownTimer = null;
+        countEl.style.display = 'none';
+        fireRequest('تجربة الخلفية');
+      }else{
+        countEl.textContent = left;
+      }
+    }, 1000);
+  });
+
+
+  document.addEventListener('visibilitychange', function(){
+    visState.textContent = document.hidden ? 'مخفية (بالخلفية)' : 'ظاهرة';
+  });
+
+  refreshPerm();
+  log('انفتحت صفحة الاختبار');
+})();
+</script>
+</body>
+</html>
